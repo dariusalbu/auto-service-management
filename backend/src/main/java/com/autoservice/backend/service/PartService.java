@@ -51,15 +51,8 @@ public class PartService {
     }
 
     public List<PartDTO> getAllParts() {
-        return partRepository.findAll().stream().map(part -> {
-            PartDTO dto = new PartDTO();
-            dto.setId(part.getId());
-            dto.setCode(part.getCode());
-            dto.setName(part.getName());
-            dto.setManufacturer(part.getManufacturer());
-            dto.setCategory(part.getCategory());
-            dto.setPrice(part.getPrice());
-            return dto;
-        }).toList();
+        return partRepository.findAll().stream()
+                .map(PartDTO::mapToDTO)
+                .toList();
     }
 }

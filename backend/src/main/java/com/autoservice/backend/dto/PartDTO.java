@@ -32,7 +32,7 @@ public class PartDTO {
         dto.setCode(part.getCode());
         dto.setCategory(part.getCategory());
         dto.setName(part.getName());
-        dto.setManufacturer(dto.getManufacturer());
+        dto.setManufacturer(part.getManufacturer());
         dto.setActive(part.isActive());
         dto.setThumbnailUrl(part.getThumbnailUrl());
         if(part.getImageList() != null) {

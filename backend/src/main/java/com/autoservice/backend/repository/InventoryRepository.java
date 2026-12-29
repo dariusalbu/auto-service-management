@@ -13,15 +13,15 @@ import java.util.Optional;
 
 public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     @Query("SELECT i FROM Inventory i WHERE " +
-            "(:partCode IS NULL OR LOWER(i.part.code) LIKE LOWER(CONCAT('%', :partCode, '%'))) AND " +
-            "(:partName IS NULL OR LOWER(i.part.name) LIKE LOWER(CONCAT('%', :partName, '%'))) AND " +
-            "(:partManufacturer IS NULL OR LOWER(i.part.manufacturer) LIKE LOWER(CONCAT('%', :partManufacturer, '%'))) AND " +
+            "(:partCode IS NULL OR LOWER(i.part.code) LIKE LOWER(CONCAT('%', CAST(:partCode AS string), '%'))) AND " +
+            "(:partName IS NULL OR LOWER(i.part.name) LIKE LOWER(CONCAT('%', CAST(:partName AS string), '%'))) AND " +
+            "(:partManufacturer IS NULL OR LOWER(i.part.manufacturer) LIKE LOWER(CONCAT('%', CAST(:partManufacturer AS string), '%'))) AND " +
             "(:partCategory IS NULL OR i.part.category = :partCategory) AND " +
             "(:minPrice IS NULL OR i.part.price >= :minPrice) AND " +
             "(:maxPrice IS NULL OR i.part.price <= :maxPrice) AND " +
-            "(:locationName IS NULL OR LOWER(i.serviceLocation.locationName) LIKE LOWER(CONCAT('%', :locationName, '%'))) AND " +
-            "(:locationAddress IS NULL OR LOWER(i.serviceLocation.address) LIKE LOWER(CONCAT('%', :locationAddress, '%'))) AND " +
-            "(:locationCity IS NULL OR LOWER(i.serviceLocation.city) LIKE LOWER(CONCAT('%', :locationCity, '%'))) AND " +
+            "(:locationName IS NULL OR LOWER(i.serviceLocation.locationName) LIKE LOWER(CONCAT('%', CAST(:locationName AS string), '%'))) AND " +
+            "(:locationAddress IS NULL OR LOWER(i.serviceLocation.address) LIKE LOWER(CONCAT('%', CAST(:locationAddress AS string), '%'))) AND " +
+            "(:locationCity IS NULL OR LOWER(i.serviceLocation.city) LIKE LOWER(CONCAT('%', CAST(:locationCity AS string), '%'))) AND " +
             "(:inStockOnly IS NULL OR :inStockOnly = FALSE OR i.currentStock > 0)")
     Page<Inventory> filterOnPartsAndLocations(
             @Param("partCode") String partCode,

@@ -17,9 +17,10 @@ public class Part {
     private String code;
     private String name;
     private String manufacturer;
+    @Enumerated(EnumType.STRING)
     private PartCategory category;
     private Double price;
-    private boolean active;
+    private boolean active = true;
 
     private String thumbnailUrl;
     @OneToMany(mappedBy = "part", cascade = CascadeType.ALL, orphanRemoval = true)
