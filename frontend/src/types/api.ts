@@ -31,6 +31,62 @@ export type StockStatus =
   | 'OUT_OF_STOCK'
   | 'DISCONTINUED';
 
+export const USER_ROLES = [
+  'CLIENT',
+  'MECHANIC',
+  'RECEPTIONIST',
+  'STOCK_MANAGER',
+  'MANAGER',
+  'ADMIN',
+] as const;
+
+export type Role = (typeof USER_ROLES)[number];
+
+export const ORDER_STATUSES = [
+  'PENDING',
+  'PROCESSING',
+  'COMPLETED',
+  'CANCELLED',
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export interface UserDTO {
+  id: number;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  email: string;
+  role: Role;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  email: string;
+  password: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+  newPassword: string;
+}
+
+export interface AdminUserRequest {
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  email: string;
+  password?: string;
+  role: Role;
+}
+
 export interface PartImageDTO {
   id: number;
   imageUrl: string;
@@ -78,11 +134,13 @@ export interface AddToCartRequest {
 export interface CartItemDTO {
   id: number;
   partDTO: PartDTO;
+  serviceLocationId?: number;
+  serviceLocationName?: string;
   quantity: number;
 }
 
 export interface CartDTO {
-  id: number;
+  id: number | null;
   userId: number;
   cartItemDTOList: CartItemDTO[];
 }
@@ -97,8 +155,10 @@ export interface OrderItemDTO {
 export interface OrderDTO {
   id: number;
   userId: number;
+  userEmail?: string;
   totalPrice: number;
   createdAt: string;
+  status?: OrderStatus;
   orderItemList: OrderItemDTO[];
 }
 
@@ -141,6 +201,15 @@ export function formatCategory(category?: string | null): string {
     .toLowerCase()
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+export function formatRole(role?: Role | null): string {
+  if (!role) return 'Guest';
+  return role
+    .toLowerCase()
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 }
 

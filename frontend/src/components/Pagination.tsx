@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 
 interface PaginationProps {
   page: number;
@@ -15,6 +16,7 @@ export function Pagination({
   size,
   onPageChange,
 }: PaginationProps) {
+  const { t } = useI18n();
   if (totalElements === 0) return null;
 
   const from = page * size + 1;
@@ -23,8 +25,8 @@ export function Pagination({
   return (
     <div className="pagination">
       <span>
-        Showing <strong>{from}</strong>–<strong>{to}</strong> of{' '}
-        <strong>{totalElements}</strong> results
+        {t('pagination.showing')} <strong>{from}</strong>–<strong>{to}</strong>{' '}
+        {t('pagination.of')} <strong>{totalElements}</strong> {t('pagination.results')}
       </span>
       <div className="pagination-controls">
         <button
@@ -34,10 +36,11 @@ export function Pagination({
           onClick={() => onPageChange(page - 1)}
         >
           <ChevronLeft size={15} />
-          Previous
+          {t('pagination.previous')}
         </button>
         <span>
-          Page {page + 1} of {Math.max(totalPages, 1)}
+          {t('pagination.page')} {page + 1} {t('pagination.of')}{' '}
+          {Math.max(totalPages, 1)}
         </span>
         <button
           type="button"
@@ -45,7 +48,7 @@ export function Pagination({
           disabled={page + 1 >= totalPages}
           onClick={() => onPageChange(page + 1)}
         >
-          Next
+          {t('pagination.next')}
           <ChevronRight size={15} />
         </button>
       </div>

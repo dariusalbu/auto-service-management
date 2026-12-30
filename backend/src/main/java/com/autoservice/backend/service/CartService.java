@@ -24,6 +24,15 @@ public class CartService {
     private final ServiceLocationRepository serviceLocationRepository;
 
     @Transactional
+    public CartDTO getCartForUser(String mail) {
+        User user = userRepository.findUserByEmail(mail)
+                .orElseThrow(() -> new RuntimeException("The email doesnt exist in the data base"));
+        return cartRepository.findCartByUserId(user.getId())
+                .map(CartDTO::mapToDTO)
+                .orElseGet(() -> new CartDTO(null, user.getId(), new ArrayList<>()));
+    }
+
+    @Transactional
     public CartDTO addItemToCart(String mail , Long partId, Long serviceLocationId, Integer quantity) {
         User user = userRepository.findUserByEmail(mail).orElseThrow(() -> new RuntimeException("The email doesnt exist in the data base"));
         ServiceLocation serviceLocation =  serviceLocationRepository.findById(serviceLocationId).orElseThrow(()-> new RuntimeException("Service does not exist"));

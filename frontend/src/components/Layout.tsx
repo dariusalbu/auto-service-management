@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Wrench,
@@ -8,37 +8,24 @@ import {
   Home,
   Store,
   MapPin,
+  LogIn,
+  LogOut,
+  Users,
+  ClipboardList,
+  UserCircle2,
+  Globe,
 } from 'lucide-react';
-import { ApiError, partsApi } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-
-type BackendStatus = 'checking' | 'online' | 'error' | 'offline';
+import { useI18n } from '../context/I18nContext';
+import { LANGUAGES, type Language } from '../i18n/translations';
 
 export function Layout() {
   const navigate = useNavigate();
+  const { user, isAuthenticated, isAdmin, isEmployee, logout } = useAuth();
   const { itemCount } = useCart();
-  const [backendStatus, setBackendStatus] = useState<BackendStatus>('checking');
+  const { lang, setLang, t, tRole } = useI18n();
   const [headerQuery, setHeaderQuery] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    partsApi
-      .getAll()
-      .then(() => {
-        if (active) setBackendStatus('online');
-      })
-      .catch((err) => {
-        if (!active) return;
-        if (err instanceof ApiError) {
-          setBackendStatus('error');
-        } else {
-          setBackendStatus('offline');
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const handleHeaderSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -48,6 +35,11 @@ export function Layout() {
     } else {
       navigate('/parts');
     }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/');
   };
 
   return (
@@ -67,26 +59,79 @@ export function Layout() {
             <input
               type="text"
               className="topbar-search-input"
-              placeholder="Search brake pads, filters, batteries, brands or SKU..."
+              placeholder={t('nav.searchPlaceholder')}
               value={headerQuery}
               onChange={(e) => setHeaderQuery(e.target.value)}
             />
             <button type="submit" className="topbar-search-btn">
               <Search size={14} />
-              Search
+              {t('nav.search')}
             </button>
           </form>
 
           <div className="topbar-actions">
-            <Link to="/orders" className="btn btn-outline-primary">
-              <ShoppingCart size={15} />
-              <span>Cart</span>
-              {itemCount > 0 && <span className="nav-badge">{itemCount}</span>}
-            </Link>
-            <Link to="/inventory" className="btn btn-primary">
-              <Boxes size={15} />
-              <span>Stock</span>
-            </Link>
+            <label
+              className="status-pill"
+              style={{ cursor: 'pointer', padding: '5px 10px' }}
+              title="Language"
+            >
+              <Globe size={14} />
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value as Language)}
+                aria-label="Language"
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                  outline: 'none',
+                }}
+              >
+                {LANGUAGES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.short} · {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {isAuthenticated && user ? (
+              <>
+                <Link to="/orders" className="btn btn-outline-primary">
+                  <ShoppingCart size={15} />
+                  <span>{t('nav.cart')}</span>
+                  {itemCount > 0 && <span className="nav-badge">{itemCount}</span>}
+                </Link>
+                <span className="status-pill" title={user.email}>
+                  <UserCircle2 size={15} />
+                  <span>
+                    {user.firstName} ({tRole(user.role)})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void handleLogout()}
+                  title={t('nav.signOut')}
+                >
+                  <LogOut size={14} />
+                  {t('nav.signOut')}
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="btn btn-outline-primary">
+                  <LogIn size={15} />
+                  <span>{t('nav.signIn')}</span>
+                </Link>
+                <Link to="/register" className="btn btn-primary">
+                  <span>{t('nav.register')}</span>
+                </Link>
+              </>
+            )}
           </div>
         </div>
 
@@ -99,49 +144,47 @@ export function Layout() {
                 className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
               >
                 <Home size={15} />
-                Home
+                {t('nav.home')}
               </NavLink>
               <NavLink
                 to="/parts"
                 className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
               >
                 <Store size={15} />
-                Buy Parts
-              </NavLink>
-              <NavLink
-                to="/inventory"
-                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              >
-                <Boxes size={15} />
-                Inventory
+                {t('nav.buyParts')}
               </NavLink>
               <NavLink
                 to="/locations"
                 className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
               >
                 <MapPin size={15} />
-                Service Locations
+                {t('nav.locations')}
               </NavLink>
+              {isEmployee && (
+                <>
+                  <NavLink
+                    to="/inventory"
+                    className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+                  >
+                    <Boxes size={15} />
+                    {t('nav.inventory')}
+                  </NavLink>
+                  <NavLink to="/orders?tab=staff" className="nav-link">
+                    <ClipboardList size={15} />
+                    {t('nav.clientOrders')}
+                  </NavLink>
+                </>
+              )}
+              {isAdmin && (
+                <NavLink
+                  to="/admin/users"
+                  className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+                >
+                  <Users size={15} />
+                  {t('nav.users')}
+                </NavLink>
+              )}
             </nav>
-
-            <span className="status-pill">
-              <span
-                className={`status-dot ${
-                  backendStatus === 'online'
-                    ? 'online'
-                    : backendStatus === 'offline' || backendStatus === 'error'
-                      ? 'offline'
-                      : ''
-                }`}
-              />
-              {backendStatus === 'online'
-                ? 'API Online (:8080)'
-                : backendStatus === 'error'
-                  ? 'API Error (:8080)'
-                  : backendStatus === 'offline'
-                    ? 'Backend Offline'
-                    : 'Checking...'}
-            </span>
           </div>
         </div>
       </header>
@@ -154,8 +197,7 @@ export function Layout() {
 
       <footer className="site-footer">
         <div className="site-footer-inner">
-          <span>AutoService Parts Marketplace &amp; Stock Console</span>
-          <span>Spring Boot + PostgreSQL · React + Vite</span>
+          <span>{t('footer.brand')}</span>
         </div>
       </footer>
     </div>

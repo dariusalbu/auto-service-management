@@ -1,5 +1,13 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import { cartApi, ordersApi } from '../api/client';
+import { useAuth } from './AuthContext';
 import type { CartDTO, OrderDTO } from '../types/api';
 
 interface CartContextValue {
@@ -7,6 +15,7 @@ interface CartContextValue {
   itemCount: number;
   loading: boolean;
   lastError: string | null;
+  refreshCart: () => Promise<void>;
   addToCart: (partId: number, serviceLocationId: number, quantity: number) => Promise<CartDTO>;
   removeFromCart: (partId: number, serviceLocationId: number, quantity: number) => Promise<CartDTO>;
   placeOrder: () => Promise<OrderDTO>;
@@ -16,9 +25,27 @@ interface CartContextValue {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = useAuth();
   const [cart, setCart] = useState<CartDTO | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
+
+  const refreshCart = useCallback(async () => {
+    if (!isAuthenticated) {
+      setCart(null);
+      return;
+    }
+    try {
+      const data = await cartApi.get();
+      setCart(data);
+    } catch {
+      setCart(null);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    void refreshCart();
+  }, [refreshCart]);
 
   const addToCart = useCallback(
     async (partId: number, serviceLocationId: number, quantity: number) => {
@@ -84,6 +111,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         itemCount,
         loading,
         lastError,
+        refreshCart,
         addToCart,
         removeFromCart,
         placeOrder,

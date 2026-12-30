@@ -11,12 +11,18 @@ import lombok.NoArgsConstructor;
 public class CartItemDTO {
     private Long id;
     private PartDTO partDTO;
+    private Long serviceLocationId;
+    private String serviceLocationName;
     private Integer quantity;
 
     public static CartItemDTO mapToDTO(CartItem cartItem) {
         CartItemDTO dto = new CartItemDTO();
         dto.setId(cartItem.getId());
         dto.setPartDTO(PartDTO.mapToDTO(cartItem.getPart()));
+        if (cartItem.getServiceLocation() != null) {
+            dto.setServiceLocationId(cartItem.getServiceLocation().getId());
+            dto.setServiceLocationName(cartItem.getServiceLocation().getLocationName());
+        }
         dto.setQuantity(cartItem.getQuantity());
 
         return dto;

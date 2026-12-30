@@ -4,6 +4,8 @@ import { locationsApi } from '../api/client';
 import { Modal } from '../components/Modal';
 import { Pagination } from '../components/Pagination';
 import { useToast } from '../components/Toast';
+import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 import type {
   LocationSearchParams,
   PageResponse,
@@ -25,6 +27,8 @@ const EMPTY_FORM: ServiceLocationDTO = {
 };
 
 export function LocationsPage() {
+  const { isAdmin } = useAuth();
+  const { t } = useI18n();
   const { showToast } = useToast();
 
   const [filters, setFilters] = useState<LocationSearchParams>(INITIAL_FILTERS);
@@ -97,10 +101,10 @@ export function LocationsPage() {
     try {
       if (editingLocation?.id != null) {
         await locationsApi.update(editingLocation.id, payload);
-        showToast('Service location updated.');
+        showToast(t('common.saveChanges'));
       } else {
         await locationsApi.create(payload);
-        showToast('Service location created.');
+        showToast(t('common.create'));
       }
       setModalOpen(false);
       await loadLocations(appliedFilters);
@@ -119,7 +123,7 @@ export function LocationsPage() {
     setSubmitting(true);
     try {
       await locationsApi.delete(deleteTarget.id);
-      showToast(`Deleted "${deleteTarget.locationName}".`);
+      showToast(t('common.delete'));
       setDeleteTarget(null);
       await loadLocations(appliedFilters);
     } catch (err) {
@@ -136,15 +140,14 @@ export function LocationsPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Service Locations</h1>
-          <p className="page-subtitle">
-            Manage workshops and branches where auto parts are stocked and installed.
-          </p>
+          <h1 className="page-title">{t('locations.title')}</h1>
         </div>
-        <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-          <Plus size={16} />
-          Add Location
-        </button>
+        {isAdmin && (
+          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+            <Plus size={16} />
+            {t('locations.addLocation')}
+          </button>
+        )}
       </div>
 
       {error && <div className="alert alert-danger">{error}</div>}
@@ -153,12 +156,11 @@ export function LocationsPage() {
         <div className="filters-grid">
           <div className="form-group">
             <label className="form-label" htmlFor="loc-name">
-              Location Name
+              {t('locations.locationName')}
             </label>
             <input
               id="loc-name"
               className="input"
-              placeholder="e.g. AutoService Nord"
               value={filters.locationName ?? ''}
               onChange={(e) => setFilters({ ...filters, locationName: e.target.value })}
             />
@@ -166,12 +168,11 @@ export function LocationsPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="loc-city">
-              City
+              {t('locations.city')}
             </label>
             <input
               id="loc-city"
               className="input"
-              placeholder="e.g. Cluj-Napoca"
               value={filters.city ?? ''}
               onChange={(e) => setFilters({ ...filters, city: e.target.value })}
             />
@@ -179,12 +180,11 @@ export function LocationsPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="loc-address">
-              Address
+              {t('locations.address')}
             </label>
             <input
               id="loc-address"
               className="input"
-              placeholder="Street / Number"
               value={filters.address ?? ''}
               onChange={(e) => setFilters({ ...filters, address: e.target.value })}
             />
@@ -196,11 +196,11 @@ export function LocationsPage() {
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" className="btn btn-secondary" onClick={handleReset}>
               <RotateCcw size={14} />
-              Reset
+              {t('common.reset')}
             </button>
             <button type="submit" className="btn btn-primary">
               <Search size={14} />
-              Search Locations
+              {t('locations.searchBtn')}
             </button>
           </div>
         </div>
@@ -209,13 +209,13 @@ export function LocationsPage() {
       <div className="card">
         {loading ? (
           <div className="empty-state">
-            <p>Loading service locations...</p>
+            <p>{t('locations.loading')}</p>
           </div>
         ) : !pageData || pageData.content.length === 0 ? (
           <div className="empty-state">
             <MapPin size={28} />
-            <h3>No service locations found</h3>
-            <p>Create your first workshop location or adjust your search filters.</p>
+            <h3>{t('locations.empty')}</h3>
+            <p>{t('locations.emptyHint')}</p>
           </div>
         ) : (
           <>
@@ -224,10 +224,10 @@ export function LocationsPage() {
                 <thead>
                   <tr>
                     <th>ID</th>
-                    <th>Location Name</th>
-                    <th>City</th>
-                    <th>Address</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
+                    <th>{t('locations.locationName')}</th>
+                    <th>{t('locations.city')}</th>
+                    <th>{t('locations.address')}</th>
+                    {isAdmin && <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -237,26 +237,28 @@ export function LocationsPage() {
                       <td style={{ fontWeight: 600 }}>{loc.locationName}</td>
                       <td>{loc.city}</td>
                       <td>{loc.address}</td>
-                      <td>
-                        <div className="actions-cell">
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            title="Edit location"
-                            onClick={() => openEditModal(loc)}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost danger"
-                            title="Delete location"
-                            onClick={() => setDeleteTarget(loc)}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </td>
+                      {isAdmin && (
+                        <td>
+                          <div className="actions-cell">
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              title={t('locations.editTitle')}
+                              onClick={() => openEditModal(loc)}
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost danger"
+                              title={t('locations.deleteTitle')}
+                              onClick={() => setDeleteTarget(loc)}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -278,7 +280,7 @@ export function LocationsPage() {
 
       <Modal
         open={modalOpen}
-        title={editingLocation ? 'Edit Service Location' : 'Add Service Location'}
+        title={editingLocation ? t('locations.editTitle') : t('locations.addTitle')}
         onClose={() => setModalOpen(false)}
         footer={
           <>
@@ -287,7 +289,7 @@ export function LocationsPage() {
               className="btn btn-secondary"
               onClick={() => setModalOpen(false)}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -295,7 +297,11 @@ export function LocationsPage() {
               className="btn btn-primary"
               disabled={submitting}
             >
-              {submitting ? 'Saving...' : editingLocation ? 'Save Changes' : 'Create'}
+              {submitting
+                ? t('common.saving')
+                : editingLocation
+                  ? t('common.saveChanges')
+                  : t('common.create')}
             </button>
           </>
         }
@@ -307,13 +313,12 @@ export function LocationsPage() {
         >
           <div className="form-group">
             <label className="form-label" htmlFor="form-loc-name">
-              Location Name *
+              {t('locations.locationName')} *
             </label>
             <input
               id="form-loc-name"
               className="input"
               required
-              placeholder="e.g. AutoService Central"
               value={form.locationName}
               onChange={(e) => setForm({ ...form, locationName: e.target.value })}
             />
@@ -321,13 +326,12 @@ export function LocationsPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="form-loc-city">
-              City *
+              {t('locations.city')} *
             </label>
             <input
               id="form-loc-city"
               className="input"
               required
-              placeholder="e.g. Cluj-Napoca"
               value={form.city}
               onChange={(e) => setForm({ ...form, city: e.target.value })}
             />
@@ -335,13 +339,12 @@ export function LocationsPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="form-loc-address">
-              Address *
+              {t('locations.address')} *
             </label>
             <input
               id="form-loc-address"
               className="input"
               required
-              placeholder="e.g. Str. Observatorului 42"
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
             />
@@ -351,7 +354,7 @@ export function LocationsPage() {
 
       <Modal
         open={Boolean(deleteTarget)}
-        title="Delete Service Location"
+        title={t('locations.deleteTitle')}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
@@ -360,7 +363,7 @@ export function LocationsPage() {
               className="btn btn-secondary"
               onClick={() => setDeleteTarget(null)}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -368,14 +371,16 @@ export function LocationsPage() {
               disabled={submitting}
               onClick={() => void handleConfirmDelete()}
             >
-              {submitting ? 'Deleting...' : 'Delete'}
+              {submitting ? t('common.deleting') : t('common.delete')}
             </button>
           </>
         }
       >
         <p style={{ margin: 0, lineHeight: 1.5 }}>
-          Are you sure you want to permanently delete{' '}
-          <strong>{deleteTarget?.locationName}</strong> ({deleteTarget?.city})?
+          {t('locations.deleteConfirm', {
+            name: deleteTarget?.locationName ?? '',
+            city: deleteTarget?.city ?? '',
+          })}
         </p>
       </Modal>
     </div>

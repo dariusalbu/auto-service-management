@@ -3,6 +3,7 @@ package com.autoservice.backend.model;
 import com.autoservice.backend.enums.PartCategory;
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.BatchSize;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,5 +25,6 @@ public class Part {
 
     private String thumbnailUrl;
     @OneToMany(mappedBy = "part", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
     private List<PartImage> imageList = new ArrayList<>();
 }

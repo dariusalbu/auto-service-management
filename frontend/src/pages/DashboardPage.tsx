@@ -1,31 +1,87 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Wrench,
-  MapPin,
   Boxes,
   ShoppingCart,
   AlertTriangle,
   ArrowRight,
   Store,
-  Sparkles,
+  MapPin,
 } from 'lucide-react';
 import { inventoryApi, locationsApi, partsApi } from '../api/client';
 import { StatusBadge } from '../components/StatusBadge';
+import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
+import type { TranslationKey } from '../i18n/translations';
 import {
   type InventoryDTO,
+  type PartCategory,
   type PartDTO,
 } from '../types/api';
 import { getPartImageUrl, splitPrice } from '../utils/partMedia';
 
 interface DashboardData {
   parts: PartDTO[];
-  totalLocations: number;
   inventoryRows: InventoryDTO[];
-  totalInventoryRows: number;
+  totalLocations: number;
 }
 
+interface CategoryTile {
+  labelKey: TranslationKey;
+  category: PartCategory;
+  matchCategories: PartCategory[];
+  image: string;
+}
+
+const CATEGORY_TILES: CategoryTile[] = [
+  {
+    labelKey: 'home.catBrakes',
+    category: 'BRAKES',
+    matchCategories: ['BRAKES', 'WHEELS_TIRES'],
+    image: '/parts/brakes.jpg',
+  },
+  {
+    labelKey: 'home.catFilters',
+    category: 'FILTERS',
+    matchCategories: ['FILTERS', 'ENGINE_OILS_FLUIDS', 'FUEL_SYSTEM', 'WIPERS_WASHERS'],
+    image: '/parts/filters.jpg',
+  },
+  {
+    labelKey: 'home.catElectrical',
+    category: 'BATTERIES',
+    matchCategories: [
+      'BATTERIES',
+      'ELECTRICITY',
+      'IGNITION',
+      'LIGHTING',
+      'HEATING_AIR_CONDITIONING',
+    ],
+    image: '/parts/electrical.jpg',
+  },
+  {
+    labelKey: 'home.catEngine',
+    category: 'ENGINE',
+    matchCategories: [
+      'ENGINE',
+      'ENGINE_COOLING',
+      'EXHAUST',
+      'TRANSMISSION',
+      'DRIVETRAIN',
+      'SUSPENSION',
+      'STEERING',
+      'BODY',
+      'INTERIOR',
+      'ACCESSORIES',
+      'UNIVERSAL',
+    ],
+    image: '/parts/engine.jpg',
+  },
+];
+
 export function DashboardPage() {
+  const { isEmployee } = useAuth();
+  const { t } = useI18n();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +102,6 @@ export function DashboardPage() {
           parts,
           totalLocations: locationsPage.totalElements,
           inventoryRows: inventoryPage.content,
-          totalInventoryRows: inventoryPage.totalElements,
         });
       })
       .catch((err) => {
@@ -68,11 +123,35 @@ export function DashboardPage() {
 
   const featuredParts = data?.parts.slice(0, 8) ?? [];
 
+  const totalUnitsInStock = useMemo(() => {
+    if (!data) return 0;
+    return data.inventoryRows.reduce((sum, r) => sum + (r.currentStock ?? 0), 0);
+  }, [data]);
+
+  const popularBrands = useMemo(() => {
+    if (!data) return [];
+    const counts = new Map<string, number>();
+    for (const part of data.parts) {
+      const mfg = part.manufacturer?.trim();
+      if (mfg) counts.set(mfg, (counts.get(mfg) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 10);
+  }, [data]);
+
   const getStockForPart = (partId?: number) => {
     if (!partId || !data) return 0;
     return data.inventoryRows
       .filter((r) => r.part?.id === partId)
       .reduce((sum, r) => sum + (r.currentStock ?? 0), 0);
+  };
+
+  const getCountForTile = (tile: CategoryTile) => {
+    if (!data) return 0;
+    return data.parts.filter(
+      (p) => p.category && tile.matchCategories.includes(p.category)
+    ).length;
   };
 
   return (
@@ -81,128 +160,109 @@ export function DashboardPage() {
         <div className="alert alert-danger">
           <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
           <div>
-            <strong>Backend connection error:</strong> {error}. Make sure the Spring Boot
-            backend is running on <code>http://localhost:8080</code> with PostgreSQL active.
+            <strong>{t('common.backendError')}</strong> {error}
           </div>
         </div>
       )}
 
-      {/* Compact Modern Hero Banner */}
-      <section className="hero-banner">
+      <section className="hero-banner hero-split">
         <div>
-          <span className="hero-eyebrow">
-            <Sparkles size={13} />
-            Live Auto Parts Marketplace &amp; Stock Console
-          </span>
-          <h1 className="hero-title">
-            Quality Auto Parts,
-            <br />
-            Ready at Every Branch
+          <h1 className="hero-title" style={{ marginBottom: 20 }}>
+            {t('home.heroTitle')}
           </h1>
-          <p className="hero-subtitle">
-            Browse OEM and aftermarket parts with live multi-branch stock availability,
-            instant price filtering, and fast workshop ordering.
-          </p>
           <div className="hero-cta-row">
             <Link to="/parts" className="btn btn-buy">
               <Store size={16} />
-              Browse Parts Shop
+              {t('home.browseShop')}
             </Link>
-            <Link to="/inventory" className="btn btn-outline-primary">
-              <Boxes size={16} />
-              Manage Inventory
-            </Link>
+            {isEmployee ? (
+              <Link to="/inventory" className="btn btn-outline-primary">
+                <Boxes size={16} />
+                {t('home.manageInventory')}
+              </Link>
+            ) : (
+              <Link to="/locations" className="btn btn-outline-primary">
+                <MapPin size={16} />
+                {t('nav.locations')}
+              </Link>
+            )}
           </div>
         </div>
 
-        <div className="hero-visual">
-          <img
-            src="/hero-illustration.jpg"
-            alt="Auto Service Management"
-            className="hero-image"
-          />
+        <div className="hero-stats-grid">
+          <Link to="/parts" className="hero-stat-box">
+            <span className="hero-stat-value">
+              {loading ? '—' : (data?.parts.length ?? 0)}
+            </span>
+            <span className="hero-stat-label">{t('home.statParts')}</span>
+          </Link>
+          <Link to="/locations" className="hero-stat-box">
+            <span className="hero-stat-value">
+              {loading ? '—' : (data?.totalLocations ?? 0)}
+            </span>
+            <span className="hero-stat-label">{t('home.statLocations')}</span>
+          </Link>
+          <Link to={isEmployee ? '/inventory' : '/parts'} className="hero-stat-box">
+            <span className="hero-stat-value">
+              {loading ? '—' : totalUnitsInStock}
+            </span>
+            <span className="hero-stat-label">{t('home.statUnits')}</span>
+          </Link>
         </div>
       </section>
 
-      {/* Quick Workspace Strip */}
-      <section className="topics-grid">
-        <Link to="/parts" className="topic-card">
-          <div className="topic-icon amber">
-            <Store size={21} />
-          </div>
-          <div>
-            <h3 className="topic-title">Buy Auto Parts</h3>
-            <p className="topic-desc">Shop by photo, category, and brand.</p>
-            <div className="topic-stat">
-              {loading ? 'Loading...' : `${data?.parts.length ?? 0} parts available`}
-              <ArrowRight size={13} />
-            </div>
-          </div>
-        </Link>
-
-        <Link to="/inventory" className="topic-card">
-          <div className="topic-icon">
-            <Boxes size={21} />
-          </div>
-          <div>
-            <h3 className="topic-title">Live Inventory</h3>
-            <p className="topic-desc">Track stock across all warehouses.</p>
-            <div className="topic-stat">
-              {loading
-                ? 'Loading...'
-                : `${data?.totalInventoryRows ?? 0} stock records`}
-              <ArrowRight size={13} />
-            </div>
-          </div>
-        </Link>
-
-        <Link to="/locations" className="topic-card">
-          <div className="topic-icon">
-            <MapPin size={21} />
-          </div>
-          <div>
-            <h3 className="topic-title">Service Branches</h3>
-            <p className="topic-desc">Cluj, București, Iași, Timișoara &amp; more.</p>
-            <div className="topic-stat">
-              {loading ? 'Loading...' : `${data?.totalLocations ?? 0} locations`}
-              <ArrowRight size={13} />
-            </div>
-          </div>
-        </Link>
-
-        <Link to="/orders" className="topic-card">
-          <div className="topic-icon amber">
-            <ShoppingCart size={21} />
-          </div>
-          <div>
-            <h3 className="topic-title">Cart &amp; Orders</h3>
-            <p className="topic-desc">Checkout items and view orders.</p>
-            <div className="topic-stat">
-              View cart &amp; history
-              <ArrowRight size={13} />
-            </div>
-          </div>
-        </Link>
-      </section>
-
-      {/* Featured Auto Parts Showcase (eMAG / Amazon Style) */}
-      <section>
+      <section style={{ marginBottom: 34 }}>
         <div className="section-header">
-          <h2 className="section-title">Featured Auto Parts</h2>
+          <h2 className="section-title">{t('home.shopByCategory')}</h2>
+          <Link to="/parts" className="btn btn-ghost btn-sm">
+            {t('home.allCategories')}
+            <ArrowRight size={14} />
+          </Link>
+        </div>
+
+        <div className="category-cards-grid">
+          {CATEGORY_TILES.map((tile) => {
+            const count = getCountForTile(tile);
+            return (
+              <Link
+                key={tile.category}
+                to={`/parts?category=${encodeURIComponent(tile.category)}`}
+                className="category-tile"
+              >
+                <div className="category-tile-media">
+                  <img src={tile.image} alt={t(tile.labelKey)} loading="lazy" />
+                </div>
+                <div className="category-tile-info">
+                  <div className="category-tile-title">{t(tile.labelKey)}</div>
+                  <div className="category-tile-count">
+                    {loading
+                      ? '...'
+                      : `${count} ${count === 1 ? t('home.partSingular') : t('home.partPlural')}`}
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <section style={{ marginBottom: 34 }}>
+        <div className="section-header">
+          <h2 className="section-title">{t('home.featuredParts')}</h2>
           <Link to="/parts" className="btn btn-outline-primary btn-sm">
-            View all {data?.parts.length ?? ''} parts
+            {t('home.viewAllParts', { count: data?.parts.length ?? '' })}
             <ArrowRight size={14} />
           </Link>
         </div>
 
         {loading ? (
           <div className="card empty-state">
-            <p>Loading featured parts...</p>
+            <p>{t('home.loadingFeatured')}</p>
           </div>
         ) : featuredParts.length === 0 ? (
           <div className="card empty-state">
             <Wrench size={26} />
-            <h3>No parts in catalog yet</h3>
+            <h3>{t('home.noParts')}</h3>
           </div>
         ) : (
           <div className="product-grid-4">
@@ -220,7 +280,10 @@ export function DashboardPage() {
 
               return (
                 <article key={part.id} className="product-card">
-                  <Link to={`/parts?q=${encodeURIComponent(part.code)}`} className="product-media">
+                  <Link
+                    to={`/parts?q=${encodeURIComponent(part.code)}`}
+                    className="product-media"
+                  >
                     <div className="product-badges">
                       <StatusBadge status={status} />
                     </div>
@@ -247,7 +310,9 @@ export function DashboardPage() {
                     </Link>
 
                     <div className="product-availability">
-                      {totalStock > 0 ? `${totalStock} pcs in stock` : 'Out of stock'}
+                      {totalStock > 0
+                        ? t('home.pcsInStock', { count: totalStock })
+                        : t('home.outOfStock')}
                     </div>
 
                     <div className="product-price-block">
@@ -262,7 +327,7 @@ export function DashboardPage() {
                         className="btn btn-buy btn-block btn-sm"
                       >
                         <ShoppingCart size={14} />
-                        View &amp; Buy
+                        {t('home.viewAndBuy')}
                       </Link>
                     </div>
                   </div>
@@ -272,6 +337,26 @@ export function DashboardPage() {
           </div>
         )}
       </section>
+
+      {popularBrands.length > 0 && (
+        <section>
+          <div className="section-header">
+            <h2 className="section-title">{t('home.popularBrands')}</h2>
+          </div>
+          <div className="brand-chips-row">
+            {popularBrands.map(([brand, count]) => (
+              <Link
+                key={brand}
+                to={`/parts?q=${encodeURIComponent(brand)}`}
+                className="brand-chip"
+              >
+                <span className="brand-chip-name">{brand}</span>
+                <span className="brand-chip-count">{count}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
