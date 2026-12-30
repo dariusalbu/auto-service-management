@@ -5,5 +5,6 @@ public enum Role {
     MECHANIC,
     RECEPTIONIST,
     STOCK_MANAGER,
+    MANAGER,
     ADMIN
 }

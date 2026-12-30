@@ -20,6 +20,11 @@ public class CartController {
     private final CartService cartService;
     private final UserService userService;
 
+    @GetMapping
+    public ResponseEntity<CartDTO> getCart(Principal userPrincipal) {
+        return ResponseEntity.ok(cartService.getCartForUser(userPrincipal.getName()));
+    }
+
     @PostMapping("/add")
     public ResponseEntity<CartDTO> addToCart(Principal userPrincipal, @RequestBody AddToCartRequest request) {
         CartDTO cartDTO = cartService.addItemToCart(userPrincipal.getName(), request.getPartId(), request.getServiceLocationId(), request.getQuantity());

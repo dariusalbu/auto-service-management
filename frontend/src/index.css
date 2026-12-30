@@ -11,21 +11,21 @@
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
 
-  /* Modern Automotive Royal Blue + Ecommerce Amber-Orange */
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-soft: #eff6ff;
+  /* Balanced Steel Blue + Calm Emerald Teal */
+  --primary: #3b6291;
+  --primary-hover: #2e4f77;
+  --primary-soft: #eef3f9;
 
-  --accent: #f97316;
-  --accent-hover: #ea580c;
-  --accent-soft: #fff7ed;
+  --accent: #2e7d6f;
+  --accent-hover: #24665a;
+  --accent-soft: #eaf4f2;
 
-  --success: #16a34a;
-  --success-soft: #dcfce7;
-  --warning: #d97706;
-  --warning-soft: #fef3c7;
-  --danger: #dc2626;
-  --danger-soft: #fee2e2;
+  --success: #2e7d6f;
+  --success-soft: #eaf4f2;
+  --warning: #b38036;
+  --warning-soft: #f9f2e6;
+  --danger: #b85050;
+  --danger-soft: #f9efef;
   --neutral-soft: #f1f5f9;
 
   --radius-sm: 7px;
@@ -109,11 +109,11 @@ textarea {
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  background: linear-gradient(135deg, #4b77aa, #3b6291);
   color: #ffffff;
   display: grid;
   place-items: center;
-  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25);
+  box-shadow: 0 4px 12px rgba(59, 98, 145, 0.2);
 }
 
 .brand-title {
@@ -142,7 +142,7 @@ textarea {
 .topbar-search:focus-within {
   background: #ffffff;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+  box-shadow: 0 0 0 3px rgba(59, 98, 145, 0.14);
 }
 
 .topbar-search-input {
@@ -303,16 +303,166 @@ textarea {
 
 /* Compact Modern Hero Banner */
 .hero-banner {
-  background: #ffffff;
+  background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
-  padding: 36px 40px;
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  align-items: center;
-  gap: 36px;
+  padding: 32px 38px;
   margin-bottom: 32px;
+}
+
+.hero-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.hero-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(112px, 1fr));
+  gap: 12px;
+}
+
+.hero-stat-box {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hero-stat-box:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+  box-shadow: var(--shadow-hover);
+}
+
+.hero-stat-value {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 1.15;
+}
+
+.hero-stat-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Shop by Category Visual Cards */
+.category-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+
+.category-tile {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.category-tile:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+  border-color: #cbd5e1;
+}
+
+.category-tile-media {
+  aspect-ratio: 16 / 10;
+  background: #ffffff;
+  padding: 12px;
+  display: grid;
+  place-items: center;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.category-tile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 0.22s ease;
+}
+
+.category-tile:hover .category-tile-media img {
+  transform: scale(1.06);
+}
+
+.category-tile-info {
+  padding: 12px 16px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.category-tile-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.category-tile-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Popular Brands Row */
+.brand-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.brand-chip {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+
+.brand-chip:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  transform: translateY(-1px);
+}
+
+.brand-chip-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.brand-chip-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: #f1f5f9;
+  padding: 1px 7px;
+  border-radius: 999px;
 }
 
 .hero-eyebrow {
@@ -814,7 +964,7 @@ textarea {
 
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
-  box-shadow: 0 5px 14px rgba(29, 78, 216, 0.24);
+  box-shadow: 0 5px 14px rgba(59, 98, 145, 0.22);
 }
 
 .btn-buy {
@@ -824,7 +974,7 @@ textarea {
 
 .btn-buy:hover:not(:disabled) {
   background: var(--accent-hover);
-  box-shadow: 0 5px 14px rgba(249, 115, 22, 0.28);
+  box-shadow: 0 5px 14px rgba(46, 125, 111, 0.22);
 }
 
 .btn-outline-primary {
@@ -853,7 +1003,7 @@ textarea {
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: #b91c1c;
+  background: #9e4040;
 }
 
 .btn-ghost {
@@ -931,7 +1081,7 @@ textarea {
 .select:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+  box-shadow: 0 0 0 3px rgba(59, 98, 145, 0.14);
 }
 
 .checkbox-label {
@@ -1023,17 +1173,17 @@ textarea {
 
 .badge-success {
   background: var(--success-soft);
-  color: #15803d;
+  color: #24665a;
 }
 
 .badge-warning {
   background: var(--warning-soft);
-  color: #b45309;
+  color: #8f6528;
 }
 
 .badge-danger {
   background: var(--danger-soft);
-  color: #b91c1c;
+  color: #9b4040;
 }
 
 .badge-neutral {
@@ -1249,7 +1399,8 @@ textarea {
 
 @media (max-width: 1100px) {
   .topics-grid,
-  .product-grid-4 {
+  .product-grid-4,
+  .category-cards-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
@@ -1293,10 +1444,16 @@ textarea {
 
   .topics-grid,
   .product-grid-4,
+  .category-cards-grid,
   .detail-modal-grid,
   .split-grid,
   .form-row-2 {
     grid-template-columns: 1fr;
+  }
+
+  .hero-stats-grid {
+    width: 100%;
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .page-container {

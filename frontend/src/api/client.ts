@@ -1,14 +1,20 @@
 import type {
   AddToCartRequest,
+  AdminUserRequest,
   CartDTO,
+  ForgotPasswordRequest,
   InventoryDTO,
   InventorySearchParams,
   InventoryWritePayload,
   LocationSearchParams,
+  LoginRequest,
   OrderDTO,
+  OrderStatus,
   PageResponse,
   PartDTO,
+  RegisterRequest,
   ServiceLocationDTO,
+  UserDTO,
 } from '../types/api';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -25,6 +31,7 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(init?.headers ?? {}),
@@ -72,6 +79,47 @@ function toQueryString(params: Record<string, unknown>): string {
   const qs = search.toString();
   return qs ? `?${qs}` : '';
 }
+
+export const authApi = {
+  me: () => request<UserDTO>('/api/auth/me'),
+  login: (payload: LoginRequest) =>
+    request<UserDTO>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  register: (payload: RegisterRequest) =>
+    request<UserDTO>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  logout: () =>
+    request<void>('/api/auth/logout', {
+      method: 'POST',
+    }),
+  forgotPassword: (payload: ForgotPasswordRequest) =>
+    request<{ message: string }>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const adminUsersApi = {
+  getAll: () => request<UserDTO[]>('/api/admin/users'),
+  create: (payload: AdminUserRequest) =>
+    request<UserDTO>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number, payload: AdminUserRequest) =>
+    request<UserDTO>(`/api/admin/users/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  delete: (id: number) =>
+    request<void>(`/api/admin/users/${id}`, {
+      method: 'DELETE',
+    }),
+};
 
 export const partsApi = {
   getAll: () => request<PartDTO[]>('/api/parts'),
@@ -157,6 +205,7 @@ export const inventoryApi = {
 };
 
 export const cartApi = {
+  get: () => request<CartDTO>('/api/cart'),
   add: (payload: AddToCartRequest) =>
     request<CartDTO>('/api/cart/add', {
       method: 'POST',
@@ -170,10 +219,15 @@ export const cartApi = {
 };
 
 export const ordersApi = {
-  getAll: () => request<OrderDTO[]>('/api/order'),
+  getMine: () => request<OrderDTO[]>('/api/order'),
+  getAllForStaff: () => request<OrderDTO[]>('/api/order/all'),
   create: () =>
     request<OrderDTO>('/api/order', {
       method: 'POST',
+    }),
+  updateStatus: (id: number, status: OrderStatus) =>
+    request<OrderDTO>(`/api/order/${id}/status?status=${encodeURIComponent(status)}`, {
+      method: 'PUT',
     }),
   delete: (id: number) =>
     request<void>(`/api/order/${id}`, {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Pencil,
@@ -18,10 +18,11 @@ import { inventoryApi, partsApi } from '../api/client';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import { useToast } from '../components/Toast';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useI18n } from '../context/I18nContext';
 import {
   PART_CATEGORIES,
-  formatCategory,
   formatCurrency,
   type InventoryDTO,
   type PartCategory,
@@ -56,6 +57,9 @@ interface EnrichedPart {
 }
 
 export function PartsPage() {
+  const navigate = useNavigate();
+  const { isAuthenticated, isAdmin } = useAuth();
+  const { t, tCategory } = useI18n();
   const { showToast } = useToast();
   const { addToCart } = useCart();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -65,7 +69,6 @@ export function PartsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters & view state
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [categoryFilter, setCategoryFilter] = useState<PartCategory | ''>(
     (searchParams.get('category') as PartCategory | '') ?? ''
@@ -77,16 +80,13 @@ export function PartsPage() {
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
-  // Create/Edit modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPart, setEditingPart] = useState<PartDTO | null>(null);
   const [form, setForm] = useState<PartFormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
 
-  // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<PartDTO | null>(null);
 
-  // Product detail / buy modal
   const [selectedProduct, setSelectedProduct] = useState<EnrichedPart | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
   const [buyQty, setBuyQty] = useState('1');
@@ -181,7 +181,7 @@ export function PartsPage() {
         part.code?.toLowerCase().includes(q) ||
         part.name?.toLowerCase().includes(q) ||
         part.manufacturer?.toLowerCase().includes(q) ||
-        formatCategory(part.category).toLowerCase().includes(q)
+        tCategory(part.category).toLowerCase().includes(q)
       );
     });
 
@@ -203,6 +203,7 @@ export function PartsPage() {
     maxPrice,
     inStockOnly,
     sortBy,
+    tCategory,
   ]);
 
   const handleResetFilters = () => {
@@ -226,6 +227,12 @@ export function PartsPage() {
 
   const handleBuySubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      showToast(t('orders.signInPrompt'), 'error');
+      setSelectedProduct(null);
+      navigate('/login');
+      return;
+    }
     if (!selectedProduct?.part.id || !selectedLocationId) {
       showToast('Please select a service location with available stock.', 'error');
       return;
@@ -238,7 +245,7 @@ export function PartsPage() {
     setSubmitting(true);
     try {
       await addToCart(selectedProduct.part.id, selectedLocationId, qty);
-      showToast(`Added ${qty} × ${selectedProduct.part.name} to cart.`);
+      showToast(`+ ${qty} × ${selectedProduct.part.name}`);
       setSelectedProduct(null);
     } catch (err) {
       showToast(
@@ -288,10 +295,10 @@ export function PartsPage() {
     try {
       if (editingPart?.id != null) {
         await partsApi.update(editingPart.id, payload);
-        showToast('Part updated successfully.');
+        showToast(t('common.saveChanges'));
       } else {
         await partsApi.create(payload);
-        showToast('Part created successfully.');
+        showToast(t('parts.createPart'));
       }
       setModalOpen(false);
       await loadCatalog();
@@ -307,7 +314,7 @@ export function PartsPage() {
     setSubmitting(true);
     try {
       await partsApi.delete(deleteTarget.id);
-      showToast(`Part "${deleteTarget.name}" deactivated.`);
+      showToast(`${deleteTarget.name} — OK`);
       setDeleteTarget(null);
       await loadCatalog();
     } catch (err) {
@@ -325,11 +332,7 @@ export function PartsPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Auto Parts Shop</h1>
-          <p className="page-subtitle">
-            Browse photos, compare live branch stock, and add auto parts directly to your
-            cart.
-          </p>
+          <h1 className="page-title">{t('parts.title')}</h1>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button
@@ -339,22 +342,23 @@ export function PartsPage() {
             disabled={loading}
           >
             <RefreshCw size={15} />
-            Refresh
+            {t('common.refresh')}
           </button>
-          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-            <Plus size={16} />
-            Add Part
-          </button>
+          {isAdmin && (
+            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+              <Plus size={16} />
+              {t('parts.addPart')}
+            </button>
+          )}
         </div>
       </div>
 
       {error && <div className="alert alert-danger">{error}</div>}
 
       <div className="shop-layout">
-        {/* Left Filter Sidebar (eMAG / Amazon style) */}
         <aside className="shop-sidebar">
           <div>
-            <h3 className="sidebar-section-title">Search</h3>
+            <h3 className="sidebar-section-title">{t('parts.search')}</h3>
             <div style={{ position: 'relative' }}>
               <Search
                 size={14}
@@ -369,7 +373,7 @@ export function PartsPage() {
               <input
                 className="input"
                 style={{ paddingLeft: 32 }}
-                placeholder="Name, code, brand..."
+                placeholder={t('parts.searchPlaceholder')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -377,26 +381,26 @@ export function PartsPage() {
           </div>
 
           <div>
-            <h3 className="sidebar-section-title">Availability</h3>
+            <h3 className="sidebar-section-title">{t('parts.availability')}</h3>
             <label className="checkbox-label">
               <input
                 type="checkbox"
                 checked={inStockOnly}
                 onChange={(e) => setInStockOnly(e.target.checked)}
               />
-              In stock only
+              {t('parts.inStockOnly')}
             </label>
           </div>
 
           <div>
-            <h3 className="sidebar-section-title">Categories</h3>
+            <h3 className="sidebar-section-title">{t('parts.categories')}</h3>
             <div className="category-list">
               <button
                 type="button"
                 className={`category-pill-btn${categoryFilter === '' ? ' active' : ''}`}
                 onClick={() => setCategoryFilter('')}
               >
-                <span>All Categories</span>
+                <span>{t('parts.allCategories')}</span>
                 <span>{parts.length}</span>
               </button>
               {PART_CATEGORIES.filter((cat) => (categoryCounts.get(cat) ?? 0) > 0).map(
@@ -409,7 +413,7 @@ export function PartsPage() {
                     }`}
                     onClick={() => setCategoryFilter(cat)}
                   >
-                    <span>{formatCategory(cat)}</span>
+                    <span>{tCategory(cat)}</span>
                     <span>{categoryCounts.get(cat) ?? 0}</span>
                   </button>
                 )
@@ -418,13 +422,13 @@ export function PartsPage() {
           </div>
 
           <div>
-            <h3 className="sidebar-section-title">Manufacturer</h3>
+            <h3 className="sidebar-section-title">{t('common.manufacturer')}</h3>
             <select
               className="select"
               value={manufacturerFilter}
               onChange={(e) => setManufacturerFilter(e.target.value)}
             >
-              <option value="">All Brands</option>
+              <option value="">{t('parts.allBrands')}</option>
               {manufacturers.map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -434,13 +438,13 @@ export function PartsPage() {
           </div>
 
           <div>
-            <h3 className="sidebar-section-title">Price Range (RON)</h3>
+            <h3 className="sidebar-section-title">{t('parts.priceRange')}</h3>
             <div className="form-row-2">
               <input
                 className="input"
                 type="number"
                 min="0"
-                placeholder="Min"
+                placeholder={t('parts.min')}
                 value={minPrice}
                 onChange={(e) => setMinPrice(e.target.value)}
               />
@@ -448,7 +452,7 @@ export function PartsPage() {
                 className="input"
                 type="number"
                 min="0"
-                placeholder="Max"
+                placeholder={t('parts.max')}
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
               />
@@ -461,30 +465,30 @@ export function PartsPage() {
             onClick={handleResetFilters}
           >
             <RotateCcw size={14} />
-            Reset All Filters
+            {t('parts.resetFilters')}
           </button>
         </aside>
 
-        {/* Right Product Showcase */}
         <div>
           <div className="shop-toolbar">
             <span style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
-              Showing <strong>{filteredParts.length}</strong> of{' '}
-              <strong>{parts.length}</strong> auto parts
+              {t('parts.showingCount', {
+                shown: filteredParts.length,
+                total: parts.length,
+              })}
             </span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <select
                 className="select"
-                style={{ width: 185, height: 35 }}
+                style={{ width: 195, height: 35 }}
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                aria-label="Sort products"
               >
-                <option value="featured">Sort: Featured</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
-                <option value="name_asc">Name: A to Z</option>
+                <option value="featured">{t('parts.sortFeatured')}</option>
+                <option value="price_asc">{t('parts.sortPriceAsc')}</option>
+                <option value="price_desc">{t('parts.sortPriceDesc')}</option>
+                <option value="name_asc">{t('parts.sortNameAsc')}</option>
               </select>
 
               <div style={{ display: 'flex', gap: 4 }}>
@@ -494,7 +498,6 @@ export function PartsPage() {
                     viewMode === 'grid' ? 'btn-primary' : 'btn-secondary'
                   }`}
                   onClick={() => setViewMode('grid')}
-                  title="Grid view"
                 >
                   <LayoutGrid size={14} />
                 </button>
@@ -504,7 +507,6 @@ export function PartsPage() {
                     viewMode === 'table' ? 'btn-primary' : 'btn-secondary'
                   }`}
                   onClick={() => setViewMode('table')}
-                  title="Table view"
                 >
                   <List size={14} />
                 </button>
@@ -514,13 +516,13 @@ export function PartsPage() {
 
           {loading ? (
             <div className="card empty-state">
-              <p>Loading auto parts catalog...</p>
+              <p>{t('parts.loading')}</p>
             </div>
           ) : filteredParts.length === 0 ? (
             <div className="card empty-state">
               <Wrench size={28} />
-              <h3>No parts match your filters</h3>
-              <p>Try clearing some filters or add a new part to the catalog.</p>
+              <h3>{t('parts.noMatch')}</h3>
+              <p>{t('parts.noMatchHint')}</p>
             </div>
           ) : viewMode === 'grid' ? (
             <div className="product-grid">
@@ -539,27 +541,29 @@ export function PartsPage() {
                         <StatusBadge status={status} />
                       </div>
 
-                      <div
-                        className="product-card-actions-top"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          className="icon-chip"
-                          title="Edit part"
-                          onClick={() => openEditModal(part)}
+                      {isAdmin && (
+                        <div
+                          className="product-card-actions-top"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <Pencil size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-chip danger"
-                          title="Deactivate part"
-                          onClick={() => setDeleteTarget(part)}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            className="icon-chip"
+                            title={t('parts.editPart')}
+                            onClick={() => openEditModal(part)}
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-chip danger"
+                            title={t('parts.deactivateTitle')}
+                            onClick={() => setDeleteTarget(part)}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      )}
 
                       <img
                         src={getPartImageUrl(part)}
@@ -587,11 +591,17 @@ export function PartsPage() {
                         <MapPin size={12} />
                         {inStockBranches > 0 ? (
                           <span>
-                            {totalStock} pcs in {inStockBranches}{' '}
-                            {inStockBranches === 1 ? 'location' : 'locations'}
+                            {t('parts.inLocations', {
+                              stock: totalStock,
+                              count: inStockBranches,
+                              unit:
+                                inStockBranches === 1
+                                  ? t('parts.locationSingular')
+                                  : t('parts.locationPlural'),
+                            })}
                           </span>
                         ) : (
-                          <span>Currently out of stock</span>
+                          <span>{t('parts.currentlyOut')}</span>
                         )}
                       </div>
 
@@ -609,7 +619,9 @@ export function PartsPage() {
                           onClick={() => openProductModal(item)}
                         >
                           <ShoppingCart size={15} />
-                          {totalStock > 0 ? 'Add to Cart' : 'Out of Stock'}
+                          {totalStock > 0
+                            ? t('parts.addToCart')
+                            : t('status.outOfStock')}
                         </button>
                       </div>
                     </div>
@@ -623,13 +635,13 @@ export function PartsPage() {
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Part</th>
-                      <th>Code</th>
-                      <th>Manufacturer</th>
-                      <th>Category</th>
-                      <th>Stock</th>
-                      <th>Price</th>
-                      <th style={{ textAlign: 'right' }}>Actions</th>
+                      <th>{t('common.part')}</th>
+                      <th>{t('common.code')}</th>
+                      <th>{t('common.manufacturer')}</th>
+                      <th>{t('common.category')}</th>
+                      <th>{t('common.stock')}</th>
+                      <th>{t('common.price')}</th>
+                      <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -654,11 +666,11 @@ export function PartsPage() {
                           <td>{part.manufacturer || '—'}</td>
                           <td>
                             <span className="badge badge-blue">
-                              {formatCategory(part.category)}
+                              {tCategory(part.category)}
                             </span>
                           </td>
                           <td>
-                            <strong>{totalStock}</strong> pcs
+                            <strong>{totalStock}</strong> {t('common.pcs')}
                           </td>
                           <td style={{ fontWeight: 700 }}>
                             {formatCurrency(part.price)}
@@ -672,24 +684,28 @@ export function PartsPage() {
                                 onClick={() => openProductModal(item)}
                               >
                                 <ShoppingCart size={13} />
-                                Buy
+                                {t('parts.buy')}
                               </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={() => openEditModal(part)}
-                                title="Edit part"
-                              >
-                                <Pencil size={15} />
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost danger"
-                                onClick={() => setDeleteTarget(part)}
-                                title="Deactivate part"
-                              >
-                                <Trash2 size={15} />
-                              </button>
+                              {isAdmin && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost"
+                                    onClick={() => openEditModal(part)}
+                                    title={t('parts.editPart')}
+                                  >
+                                    <Pencil size={15} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost danger"
+                                    onClick={() => setDeleteTarget(part)}
+                                    title={t('parts.deactivateTitle')}
+                                  >
+                                    <Trash2 size={15} />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -703,10 +719,9 @@ export function PartsPage() {
         </div>
       </div>
 
-      {/* Product Detail & Branch Buy Modal */}
       <Modal
         open={Boolean(selectedProduct)}
-        title={selectedProduct?.part.name ?? 'Part Details'}
+        title={selectedProduct?.part.name ?? ''}
         onClose={() => setSelectedProduct(null)}
         wide
       >
@@ -722,7 +737,7 @@ export function PartsPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span className="badge badge-blue">
-                  {formatCategory(selectedProduct.part.category)}
+                  {tCategory(selectedProduct.part.category)}
                 </span>
                 <StatusBadge status={selectedProduct.status} />
                 <span className="mono" style={{ color: 'var(--text-muted)' }}>
@@ -731,7 +746,8 @@ export function PartsPage() {
               </div>
 
               <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
-                Manufacturer: <strong>{selectedProduct.part.manufacturer || 'OEM'}</strong>
+                {t('common.manufacturer')}:{' '}
+                <strong>{selectedProduct.part.manufacturer || 'OEM'}</strong>
               </div>
 
               <div className="product-price-block" style={{ paddingTop: 2, marginTop: 0 }}>
@@ -746,13 +762,12 @@ export function PartsPage() {
 
               <div>
                 <div className="form-label" style={{ marginBottom: 8 }}>
-                  Select Service Location ({selectedProduct.stockRows.length} available)
+                  {t('parts.selectLocation', { count: selectedProduct.stockRows.length })}
                 </div>
 
                 {selectedProduct.stockRows.length === 0 ? (
                   <div className="alert alert-warning" style={{ marginBottom: 0 }}>
-                    No inventory entries exist for this part yet. Add stock in the
-                    Inventory tab first.
+                    {t('parts.noInventoryForPart')}
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -785,7 +800,7 @@ export function PartsPage() {
                                     : 'badge-danger'
                               }`}
                             >
-                              {row.currentStock} pcs
+                              {row.currentStock} {t('common.pcs')}
                             </span>
                             {isSelected && <Check size={16} color="var(--primary)" />}
                           </div>
@@ -799,7 +814,7 @@ export function PartsPage() {
               <div className="form-row-2" style={{ alignItems: 'end', marginTop: 6 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="detail-qty">
-                    Quantity
+                    {t('common.quantity')}
                   </label>
                   <input
                     id="detail-qty"
@@ -823,7 +838,7 @@ export function PartsPage() {
                   }
                 >
                   <ShoppingCart size={16} />
-                  {submitting ? 'Adding...' : 'Add to Cart'}
+                  {submitting ? t('parts.adding') : t('parts.addToCart')}
                 </button>
               </div>
             </div>
@@ -831,10 +846,9 @@ export function PartsPage() {
         )}
       </Modal>
 
-      {/* Create / Edit Part Modal */}
       <Modal
         open={modalOpen}
-        title={editingPart ? 'Edit Part' : 'Add New Part'}
+        title={editingPart ? t('parts.editPart') : t('parts.addNewPart')}
         onClose={() => setModalOpen(false)}
         footer={
           <>
@@ -843,7 +857,7 @@ export function PartsPage() {
               className="btn btn-secondary"
               onClick={() => setModalOpen(false)}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -851,7 +865,11 @@ export function PartsPage() {
               className="btn btn-primary"
               disabled={submitting}
             >
-              {submitting ? 'Saving...' : editingPart ? 'Save Changes' : 'Create Part'}
+              {submitting
+                ? t('common.saving')
+                : editingPart
+                  ? t('common.saveChanges')
+                  : t('parts.createPart')}
             </button>
           </>
         }
@@ -864,13 +882,13 @@ export function PartsPage() {
           <div className="form-row-2">
             <div className="form-group">
               <label className="form-label" htmlFor="part-code">
-                Part Code *
+                {t('parts.partCode')}
               </label>
               <input
                 id="part-code"
                 className="input"
                 required
-                placeholder="e.g. BRK-2045"
+                placeholder="BRK-2045"
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value })}
               />
@@ -878,7 +896,7 @@ export function PartsPage() {
 
             <div className="form-group">
               <label className="form-label" htmlFor="part-price">
-                Price (RON) *
+                {t('parts.priceRon')}
               </label>
               <input
                 id="part-price"
@@ -896,13 +914,12 @@ export function PartsPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="part-name">
-              Part Name *
+              {t('parts.partName')}
             </label>
             <input
               id="part-name"
               className="input"
               required
-              placeholder="e.g. Ceramic Front Brake Pads"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
@@ -911,13 +928,12 @@ export function PartsPage() {
           <div className="form-row-2">
             <div className="form-group">
               <label className="form-label" htmlFor="part-manufacturer">
-                Manufacturer *
+                {t('parts.manufacturerReq')}
               </label>
               <input
                 id="part-manufacturer"
                 className="input"
                 required
-                placeholder="e.g. Bosch, Brembo"
                 value={form.manufacturer}
                 onChange={(e) => setForm({ ...form, manufacturer: e.target.value })}
               />
@@ -925,7 +941,7 @@ export function PartsPage() {
 
             <div className="form-group">
               <label className="form-label" htmlFor="part-category">
-                Category *
+                {t('parts.categoryReq')}
               </label>
               <select
                 id="part-category"
@@ -937,7 +953,7 @@ export function PartsPage() {
               >
                 {PART_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
-                    {formatCategory(cat)}
+                    {tCategory(cat)}
                   </option>
                 ))}
               </select>
@@ -946,10 +962,9 @@ export function PartsPage() {
         </form>
       </Modal>
 
-      {/* Deactivate Confirmation Modal */}
       <Modal
         open={Boolean(deleteTarget)}
-        title="Deactivate Part"
+        title={t('parts.deactivateTitle')}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
@@ -958,7 +973,7 @@ export function PartsPage() {
               className="btn btn-secondary"
               onClick={() => setDeleteTarget(null)}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -966,15 +981,16 @@ export function PartsPage() {
               disabled={submitting}
               onClick={() => void handleConfirmDelete()}
             >
-              {submitting ? 'Deactivating...' : 'Deactivate'}
+              {submitting ? t('parts.deactivating') : t('parts.deactivateBtn')}
             </button>
           </>
         }
       >
         <p style={{ margin: 0, lineHeight: 1.5 }}>
-          Are you sure you want to deactivate <strong>{deleteTarget?.name}</strong> (
-          <span className="mono">{deleteTarget?.code}</span>)? Associated inventory will
-          be marked as Discontinued.
+          {t('parts.deactivateConfirm', {
+            name: deleteTarget?.name ?? '',
+            code: deleteTarget?.code ?? '',
+          })}
         </p>
       </Modal>
     </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Pencil,
@@ -14,10 +14,12 @@ import { Modal } from '../components/Modal';
 import { Pagination } from '../components/Pagination';
 import { StatusBadge } from '../components/StatusBadge';
 import { useToast } from '../components/Toast';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useI18n } from '../context/I18nContext';
+import { getPartImageUrl } from '../utils/partMedia';
 import {
   PART_CATEGORIES,
-  formatCategory,
   formatCurrency,
   type InventoryDTO,
   type InventorySearchParams,
@@ -49,6 +51,9 @@ interface StockFormState {
 }
 
 export function InventoryPage() {
+  const navigate = useNavigate();
+  const { isAuthenticated, isEmployee } = useAuth();
+  const { t, tCategory } = useI18n();
   const { showToast } = useToast();
   const { addToCart } = useCart();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -106,7 +111,7 @@ export function InventoryPage() {
       setAllParts(parts);
       setAllLocations(locPage.content);
     } catch {
-      // Non-blocking: lookups will retry when opening modal
+      // Non-blocking
     }
   }, []);
 
@@ -173,10 +178,10 @@ export function InventoryPage() {
     try {
       if (editingItem?.id != null) {
         await inventoryApi.update(editingItem.id, payload);
-        showToast('Inventory record updated.');
+        showToast(t('common.saveChanges'));
       } else {
         await inventoryApi.create(payload);
-        showToast('Inventory record created.');
+        showToast(t('inventory.createEntry'));
       }
       setModalOpen(false);
       await loadInventory(appliedFilters);
@@ -192,7 +197,7 @@ export function InventoryPage() {
     setSubmitting(true);
     try {
       await inventoryApi.delete(deleteTarget.id);
-      showToast('Inventory entry deleted.');
+      showToast(t('common.delete'));
       setDeleteTarget(null);
       await loadInventory(appliedFilters);
     } catch (err) {
@@ -204,6 +209,12 @@ export function InventoryPage() {
 
   const handleAddToCartSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      showToast(t('orders.signInPrompt'), 'error');
+      setCartTarget(null);
+      navigate('/login');
+      return;
+    }
     if (!cartTarget?.part?.id || !cartTarget?.serviceLocation?.id) return;
     const qty = Number(cartQty);
     if (!Number.isInteger(qty) || qty <= 0) {
@@ -213,14 +224,12 @@ export function InventoryPage() {
     setSubmitting(true);
     try {
       await addToCart(cartTarget.part.id, cartTarget.serviceLocation.id, qty);
-      showToast(`Added ${qty} x ${cartTarget.part.name} to cart.`);
+      showToast(`+ ${qty} × ${cartTarget.part.name}`);
       setCartTarget(null);
       setCartQty('1');
     } catch (err) {
       showToast(
-        err instanceof Error
-          ? err.message
-          : 'Could not add to cart (check backend authentication).',
+        err instanceof Error ? err.message : 'Could not add to cart.',
         'error'
       );
     } finally {
@@ -232,16 +241,14 @@ export function InventoryPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Inventory Management</h1>
-          <p className="page-subtitle">
-            Multi-filter stock search across parts, manufacturers, price ranges, and service
-            locations.
-          </p>
+          <h1 className="page-title">{t('inventory.title')}</h1>
         </div>
-        <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-          <Plus size={16} />
-          Add Stock Entry
-        </button>
+        {isEmployee && (
+          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+            <Plus size={16} />
+            {t('inventory.addStock')}
+          </button>
+        )}
       </div>
 
       {error && <div className="alert alert-danger">{error}</div>}
@@ -250,12 +257,12 @@ export function InventoryPage() {
         <div className="filters-grid">
           <div className="form-group">
             <label className="form-label" htmlFor="inv-code">
-              Part Code
+              {t('inventory.partCode')}
             </label>
             <input
               id="inv-code"
               className="input"
-              placeholder="e.g. BRK-100"
+              placeholder="BRK-100"
               value={filters.partCode ?? ''}
               onChange={(e) => setFilters({ ...filters, partCode: e.target.value })}
             />
@@ -263,12 +270,11 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="inv-name">
-              Part Name
+              {t('inventory.partName')}
             </label>
             <input
               id="inv-name"
               className="input"
-              placeholder="e.g. Brake Pad"
               value={filters.partName ?? ''}
               onChange={(e) => setFilters({ ...filters, partName: e.target.value })}
             />
@@ -276,12 +282,11 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="inv-mfg">
-              Manufacturer
+              {t('common.manufacturer')}
             </label>
             <input
               id="inv-mfg"
               className="input"
-              placeholder="e.g. Bosch"
               value={filters.partManufacturer ?? ''}
               onChange={(e) =>
                 setFilters({ ...filters, partManufacturer: e.target.value })
@@ -291,7 +296,7 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="inv-cat">
-              Category
+              {t('common.category')}
             </label>
             <select
               id="inv-cat"
@@ -304,10 +309,10 @@ export function InventoryPage() {
                 })
               }
             >
-              <option value="">All Categories</option>
+              <option value="">{t('parts.allCategories')}</option>
               {PART_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
-                  {formatCategory(cat)}
+                  {tCategory(cat)}
                 </option>
               ))}
             </select>
@@ -315,7 +320,7 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="inv-min-price">
-              Min Price
+              {t('inventory.minPrice')}
             </label>
             <input
               id="inv-min-price"
@@ -323,7 +328,6 @@ export function InventoryPage() {
               type="number"
               min="0"
               step="0.01"
-              placeholder="0"
               value={filters.minPrice ?? ''}
               onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
             />
@@ -331,7 +335,7 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="inv-max-price">
-              Max Price
+              {t('inventory.maxPrice')}
             </label>
             <input
               id="inv-max-price"
@@ -339,7 +343,6 @@ export function InventoryPage() {
               type="number"
               min="0"
               step="0.01"
-              placeholder="Any"
               value={filters.maxPrice ?? ''}
               onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
             />
@@ -347,12 +350,11 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="inv-loc-name">
-              Location Name
+              {t('inventory.locationName')}
             </label>
             <input
               id="inv-loc-name"
               className="input"
-              placeholder="e.g. Central Service"
               value={filters.locationName ?? ''}
               onChange={(e) => setFilters({ ...filters, locationName: e.target.value })}
             />
@@ -360,12 +362,11 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="inv-loc-city">
-              City
+              {t('inventory.city')}
             </label>
             <input
               id="inv-loc-city"
               className="input"
-              placeholder="e.g. Cluj-Napoca"
               value={filters.locationCity ?? ''}
               onChange={(e) => setFilters({ ...filters, locationCity: e.target.value })}
             />
@@ -373,12 +374,11 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="inv-loc-addr">
-              Address
+              {t('inventory.address')}
             </label>
             <input
               id="inv-loc-addr"
               className="input"
-              placeholder="Street / Address"
               value={filters.locationAddress ?? ''}
               onChange={(e) =>
                 setFilters({ ...filters, locationAddress: e.target.value })
@@ -396,7 +396,7 @@ export function InventoryPage() {
                 setFilters({ ...filters, inStockOnly: e.target.checked })
               }
             />
-            Show in-stock items only
+            {t('inventory.inStockOnly')}
           </label>
 
           <div style={{ display: 'flex', gap: 10 }}>
@@ -406,11 +406,11 @@ export function InventoryPage() {
               onClick={handleResetFilters}
             >
               <RotateCcw size={14} />
-              Reset
+              {t('common.reset')}
             </button>
             <button type="submit" className="btn btn-primary">
               <Search size={14} />
-              Search Inventory
+              {t('inventory.searchBtn')}
             </button>
           </div>
         </div>
@@ -419,13 +419,13 @@ export function InventoryPage() {
       <div className="card">
         {loading ? (
           <div className="empty-state">
-            <p>Loading inventory...</p>
+            <p>{t('inventory.loading')}</p>
           </div>
         ) : !pageData || pageData.content.length === 0 ? (
           <div className="empty-state">
             <Boxes size={28} />
-            <h3>No inventory records found</h3>
-            <p>Try widening your filters or add a new stock entry.</p>
+            <h3>{t('inventory.empty')}</h3>
+            <p>{t('inventory.emptyHint')}</p>
           </div>
         ) : (
           <>
@@ -433,28 +433,38 @@ export function InventoryPage() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Part</th>
-                    <th>Category</th>
-                    <th>Service Location</th>
-                    <th>Price</th>
-                    <th>Stock</th>
-                    <th>Status</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
+                    <th>{t('common.part')}</th>
+                    <th>{t('common.category')}</th>
+                    <th>{t('inventory.serviceLocation')}</th>
+                    <th>{t('common.price')}</th>
+                    <th>{t('common.stock')}</th>
+                    <th>{t('common.status')}</th>
+                    <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pageData.content.map((item) => (
                     <tr key={item.id}>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{item.part?.name ?? '—'}</div>
-                        <div className="mono" style={{ color: 'var(--text-muted)' }}>
-                          {item.part?.code ?? '—'}
-                          {item.part?.manufacturer ? ` · ${item.part.manufacturer}` : ''}
+                        <div className="part-cell">
+                          <img
+                            className="part-thumb"
+                            src={getPartImageUrl(item.part)}
+                            alt={item.part?.name ?? 'Part'}
+                            loading="lazy"
+                          />
+                          <div>
+                            <div style={{ fontWeight: 600 }}>{item.part?.name ?? '—'}</div>
+                            <div className="mono" style={{ color: 'var(--text-muted)' }}>
+                              {item.part?.code ?? '—'}
+                              {item.part?.manufacturer ? ` · ${item.part.manufacturer}` : ''}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td>
                         <span className="badge badge-blue">
-                          {formatCategory(item.part?.category)}
+                          {tCategory(item.part?.category)}
                         </span>
                       </td>
                       <td>
@@ -481,7 +491,7 @@ export function InventoryPage() {
                           <button
                             type="button"
                             className="btn btn-ghost"
-                            title="Add to cart"
+                            title={t('parts.addToCart')}
                             disabled={
                               item.currentStock <= 0 ||
                               item.stockStatus === 'DISCONTINUED'
@@ -493,22 +503,26 @@ export function InventoryPage() {
                           >
                             <ShoppingCart size={15} />
                           </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            title="Edit stock"
-                            onClick={() => openEditModal(item)}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost danger"
-                            title="Delete stock"
-                            onClick={() => setDeleteTarget(item)}
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {isEmployee && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-ghost"
+                                title={t('inventory.editStock')}
+                                onClick={() => openEditModal(item)}
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost danger"
+                                title={t('inventory.deleteTitle')}
+                                onClick={() => setDeleteTarget(item)}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -532,7 +546,7 @@ export function InventoryPage() {
 
       <Modal
         open={modalOpen}
-        title={editingItem ? 'Edit Stock Entry' : 'Add Stock Entry'}
+        title={editingItem ? t('inventory.editStock') : t('inventory.addStock')}
         onClose={() => setModalOpen(false)}
         footer={
           <>
@@ -541,7 +555,7 @@ export function InventoryPage() {
               className="btn btn-secondary"
               onClick={() => setModalOpen(false)}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -549,7 +563,11 @@ export function InventoryPage() {
               className="btn btn-primary"
               disabled={submitting}
             >
-              {submitting ? 'Saving...' : editingItem ? 'Save Changes' : 'Create Entry'}
+              {submitting
+                ? t('common.saving')
+                : editingItem
+                  ? t('common.saveChanges')
+                  : t('inventory.createEntry')}
             </button>
           </>
         }
@@ -561,7 +579,7 @@ export function InventoryPage() {
         >
           <div className="form-group">
             <label className="form-label" htmlFor="stock-part">
-              Part *
+              {t('common.part')} *
             </label>
             <select
               id="stock-part"
@@ -570,7 +588,7 @@ export function InventoryPage() {
               value={stockForm.partId}
               onChange={(e) => setStockForm({ ...stockForm, partId: e.target.value })}
             >
-              <option value="">Select a part...</option>
+              <option value="">{t('inventory.selectPart')}</option>
               {allParts.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.code} — {p.name} ({formatCurrency(p.price)})
@@ -581,7 +599,7 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="stock-location">
-              Service Location *
+              {t('inventory.serviceLocation')} *
             </label>
             <select
               id="stock-location"
@@ -592,7 +610,7 @@ export function InventoryPage() {
                 setStockForm({ ...stockForm, serviceLocationId: e.target.value })
               }
             >
-              <option value="">Select a service location...</option>
+              <option value="">{t('inventory.selectLocation')}</option>
               {allLocations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.locationName} ({loc.city})
@@ -603,7 +621,7 @@ export function InventoryPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="stock-qty">
-              Current Stock Quantity *
+              {t('inventory.currentStock')}
             </label>
             <input
               id="stock-qty"
@@ -622,7 +640,7 @@ export function InventoryPage() {
 
       <Modal
         open={Boolean(deleteTarget)}
-        title="Delete Stock Entry"
+        title={t('inventory.deleteTitle')}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
@@ -631,7 +649,7 @@ export function InventoryPage() {
               className="btn btn-secondary"
               onClick={() => setDeleteTarget(null)}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -639,20 +657,22 @@ export function InventoryPage() {
               disabled={submitting}
               onClick={() => void handleConfirmDelete()}
             >
-              {submitting ? 'Deleting...' : 'Delete'}
+              {submitting ? t('common.deleting') : t('common.delete')}
             </button>
           </>
         }
       >
         <p style={{ margin: 0, lineHeight: 1.5 }}>
-          Delete inventory record for <strong>{deleteTarget?.part?.name}</strong> at{' '}
-          <strong>{deleteTarget?.serviceLocation?.locationName}</strong>?
+          {t('inventory.deleteConfirm', {
+            part: deleteTarget?.part?.name ?? '',
+            location: deleteTarget?.serviceLocation?.locationName ?? '',
+          })}
         </p>
       </Modal>
 
       <Modal
         open={Boolean(cartTarget)}
-        title="Add to Cart"
+        title={t('parts.addToCart')}
         onClose={() => setCartTarget(null)}
         footer={
           <>
@@ -661,15 +681,15 @@ export function InventoryPage() {
               className="btn btn-secondary"
               onClick={() => setCartTarget(null)}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               form="add-cart-form"
-              className="btn btn-primary"
+              className="btn btn-buy"
               disabled={submitting}
             >
-              {submitting ? 'Adding...' : 'Add to Cart'}
+              {submitting ? t('parts.adding') : t('parts.addToCart')}
             </button>
           </>
         }
@@ -682,15 +702,15 @@ export function InventoryPage() {
           <div>
             <div style={{ fontWeight: 600 }}>{cartTarget?.part?.name}</div>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Location: {cartTarget?.serviceLocation?.locationName} · Available:{' '}
-              <strong>{cartTarget?.currentStock}</strong> · Unit Price:{' '}
+              {cartTarget?.serviceLocation?.locationName} · {t('inventory.available')}:{' '}
+              <strong>{cartTarget?.currentStock}</strong> · {t('inventory.unitPrice')}:{' '}
               <strong>{formatCurrency(cartTarget?.part?.price)}</strong>
             </div>
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="cart-qty">
-              Quantity
+              {t('common.quantity')}
             </label>
             <input
               id="cart-qty"

@@ -1,13 +1,17 @@
 package com.autoservice.backend.config;
 
+import com.autoservice.backend.enums.Role;
 import com.autoservice.backend.model.Inventory;
 import com.autoservice.backend.model.Part;
 import com.autoservice.backend.model.ServiceLocation;
+import com.autoservice.backend.model.User;
 import com.autoservice.backend.repository.InventoryRepository;
 import com.autoservice.backend.repository.PartRepository;
 import com.autoservice.backend.repository.ServiceLocationRepository;
+import com.autoservice.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -19,9 +23,13 @@ public class DataInitializer implements CommandLineRunner {
     private final PartRepository partRepository;
     private final ServiceLocationRepository serviceLocationRepository;
     private final InventoryRepository inventoryRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public void run(String... args) {
+        seedDefaultUsers();
+
         if (serviceLocationRepository.count() < 5) {
             seedExtraLocations();
         }
@@ -39,7 +47,6 @@ public class DataInitializer implements CommandLineRunner {
                     partRepository.save(part);
                 }
 
-                // Seed stock in 2 locations per part for a realistic distribution
                 for (int offset = 0; offset < Math.min(2, locations.size()); offset++) {
                     ServiceLocation loc = locations.get((idx + offset) % locations.size());
                     if (inventoryRepository.findByPartIdAndServiceLocationId(part.getId(), loc.getId()).isEmpty()) {
@@ -52,6 +59,25 @@ public class DataInitializer implements CommandLineRunner {
                 }
                 idx++;
             }
+        }
+    }
+
+    private void seedDefaultUsers() {
+        createUserIfMissing("admin@autoservice.ro", "admin123", "Admin", "AutoService", "0700000001", Role.ADMIN);
+        createUserIfMissing("angajat@autoservice.ro", "angajat123", "Andrei", "Popescu", "0700000002", Role.STOCK_MANAGER);
+        createUserIfMissing("client@autoservice.ro", "client123", "Maria", "Ionescu", "0700000003", Role.CLIENT);
+    }
+
+    private void createUserIfMissing(String email, String rawPassword, String first, String last, String phone, Role role) {
+        if (!userRepository.existsByEmail(email)) {
+            User user = new User();
+            user.setEmail(email);
+            user.setPassword(passwordEncoder.encode(rawPassword));
+            user.setFirstName(first);
+            user.setLastName(last);
+            user.setPhoneNumber(phone);
+            user.setRole(role);
+            userRepository.save(user);
         }
     }
 
